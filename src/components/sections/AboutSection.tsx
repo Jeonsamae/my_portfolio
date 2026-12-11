@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import {
@@ -16,6 +16,31 @@ import {
 import { fadeUp } from '@/lib/animations';
 import { SectionWrapper, SectionTitle } from '@/components/ui/SectionWrapper';
 import { experiences, trainings } from '@/data/portfolio';
+
+const sortedExperiences = [...experiences].sort((a, b) => b.startMonth.localeCompare(a.startMonth));
+const monthFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function formatMonth(month: string) {
+  return monthFormatter.format(new Date(month));
+}
+
+function formatDuration(startMonth: string, endMonth: string) {
+  const start = new Date(startMonth);
+  const end = new Date(endMonth);
+  const totalMonths = (end.getUTCFullYear() - start.getUTCFullYear()) * 12
+    + end.getUTCMonth() - start.getUTCMonth() + 1;
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+
+  return [
+    years > 0 && `${years} ${years === 1 ? 'yr' : 'yrs'}`,
+    months > 0 && `${months} ${months === 1 ? 'mo' : 'mos'}`,
+  ].filter(Boolean).join(' ');
+}
 
 function CertModal({
   cert,
@@ -109,6 +134,27 @@ function CertModal({
 
 export default function AboutSection() {
   const [certModal, setCertModal] = useState<{ title: string; image: string | null } | null>(null);
+  const [currentMonth, setCurrentMonth] = useState<string | null>(null);
+
+  useEffect(() => {
+    const updateCurrentMonth = () => {
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      setCurrentMonth(`${now.getFullYear()}-${month}`);
+    };
+
+    updateCurrentMonth();
+    const timer = window.setInterval(updateCurrentMonth, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const experienceTimeline = sortedExperiences.map((experience) => {
+    const endMonth = experience.endMonth ?? currentMonth;
+    return {
+      ...experience,
+      duration: endMonth && formatDuration(experience.startMonth, endMonth),
+    };
+  });
 
   return (
     <>
@@ -185,9 +231,9 @@ export default function AboutSection() {
               </div>
 
               <div className="flex flex-col gap-5">
-                {experiences.map((exp, i) => (
-                  <div key={i} className="relative flex gap-4">
-                    {i < experiences.length - 1 && (
+                {experienceTimeline.map((exp, i) => (
+                  <div key={`${exp.company}-${exp.role}-${exp.startMonth}`} className="relative flex gap-4">
+                    {i < experienceTimeline.length - 1 && (
                       <div className="absolute left-[15px] top-8 bottom-[-20px] w-px bg-gray-100 dark:bg-white/[0.08]" />
                     )}
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-500/15 to-fuchsia-500/15 border border-pink-500/25 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -203,9 +249,17 @@ export default function AboutSection() {
                       <p className="text-xs text-gray-500 dark:text-white/50 mt-0.5 leading-snug">{exp.company}</p>
                       <div className="flex items-center gap-1.5 mt-1.5">
                         <FiCalendar size={10} className="text-gray-400 dark:text-white/30 flex-shrink-0" />
-                        <span className="text-[11px] text-gray-400 dark:text-white/30">{exp.period}</span>
-                        <span className="text-[11px] text-gray-300 dark:text-white/15">·</span>
-                        <span className="text-[11px] text-gray-400 dark:text-white/30">{exp.duration}</span>
+                        <span className="text-[11px] text-gray-400 dark:text-white/30">
+                          {formatMonth(exp.startMonth)} – {exp.endMonth ? formatMonth(exp.endMonth) : 'Present'}
+                        </span>
+                        {exp.duration && (
+                          <>
+                            <span className="text-[11px] text-gray-300 dark:text-white/15">·</span>
+                            <span className="text-[11px] text-gray-400 dark:text-white/30">
+                              {exp.duration}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
